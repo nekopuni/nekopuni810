@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ネコプニ認証</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Roboto,"Helvetica Neue",Arial,"Noto Sans JP",sans-serif;color:#202124;background:#fff}
+.page-title{text-align:center;font-size:25px;font-weight:700;padding:22px 10px;border-bottom:1px solid #ddd}
+.challenge{width:100%;max-width:850px;margin:auto;border:2px solid #ddd;padding:16px 16px 0}
+.banner{background:#1a73e8;color:white;padding:58px 34px;margin-bottom:16px}
+.banner h1{font-size:54px;line-height:1.2;margin:0 0 12px;font-weight:700}
+.banner p{font-size:27px;line-height:1.45;margin:0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{position:relative;width:100%;aspect-ratio:1;border:0;padding:0;overflow:hidden;cursor:pointer;background-image:var(--sprite);background-repeat:no-repeat;background-size:300% 300%}
+.tile:nth-child(1){background-position:0 0}
+.tile:nth-child(2){background-position:50% 0}
+.tile:nth-child(3){background-position:100% 0}
+.tile:nth-child(4){background-position:0 50%}
+.tile:nth-child(5){background-position:50% 50%}
+.tile:nth-child(6){background-position:100% 50%}
+.tile:nth-child(7){background-position:0 100%}
+.tile:nth-child(8){background-position:50% 100%}
+.tile:nth-child(9){background-position:100% 100%}
+.tile.selected:after{content:"";position:absolute;inset:0;border:5px solid #2679ed;background:rgba(38,121,237,.12)}
+.check{display:none;position:absolute;z-index:2;top:5px;left:5px;width:55px;height:55px;border-radius:50%;background:#2679ed;color:white;font-size:40px;font-weight:bold;align-items:center;justify-content:center}
+.tile.selected .check{display:flex}
+.error{display:none;text-align:center;color:red;font-size:25px;font-weight:bold;padding:12px 0}
+.error.show{display:block}
+.actions{border-top:1px solid #ddd;margin:0 -16px;padding:16px;display:flex;justify-content:flex-end}
+.confirm{background:#2674e9;color:white;border:0;border-radius:4px;padding:15px 55px;font-size:21px;font-weight:bold;cursor:pointer}
+.backdrop{display:none;position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.68);align-items:center;justify-content:center;padding:22px}
+.backdrop.show{display:flex}
+.modal{position:relative;background:white;width:100%;max-width:620px;min-height:220px;display:flex;align-items:center;justify-content:center}
+.close{position:absolute;right:18px;top:12px;background:none;border:0;font-size:32px;cursor:pointer}
+.success{display:flex;align-items:center;gap:28px;color:#00e927;font-size:65px;font-weight:900}
+.success-icon{width:105px;height:105px;border-radius:50%;background:#00ed20;color:white;display:flex;align-items:center;justify-content:center;font-size:75px}
+@media(max-width:520px){
+.challenge{padding:12px 12px 0}
+.grid{gap:6px}
+.banner{padding:48px 25px}
+.banner h1{font-size:42px}
+.banner p{font-size:21px}
+.check{width:48px;height:48px;font-size:35px}
+.error{font-size:23px}
+.success{gap:15px;font-size:45px}
+.success-icon{width:85px;height:85px;font-size:60px}
+}
+</style>
+</head>
+<body>
+
+<header class="page-title">ネコプニ認証</header>
+
+<main class="challenge">
+<section class="banner">
+<h1>ネコプニ</h1>
+<p>の画像を選択してください</p>
+</section>
+
+<section class="grid" id="grid">
+<button class="tile" aria-label="画像1"><span class="check">✓</span></button>
+<button class="tile" aria-label="画像2"><span class="check">✓</span></button>
+<button class="tile" aria-label="画像3"><span class="check">✓</span></button>
+<button class="tile" aria-label="画像4"><span class="check">✓</span></button>
+<button class="tile" aria-label="画像5"><span class="check">✓</span></button>
+<button class="tile" aria-label="画像6"><span class="check">✓</span></button>
+<button class="tile" aria-label="画像7"><span class="check">✓</span></button>
+<button class="tile" aria-label="画像8"><span class="check">✓</span></button>
+<button class="tile" aria-label="画像9"><span class="check">✓</span></button>
+</section>
+
+<div class="error" id="error">もう一度お試しください。</div>
+
+<div class="actions">
+<button class="confirm" id="confirm">確認</button>
+</div>
+</main>
+
+<div class="backdrop" id="backdrop">
+<div class="modal">
+<button class="close" id="close">×</button>
+<div class="success">
+<span class="success-icon">✓</span>
+<span>成功</span>
+</div>
+</div>
+</div>
+
+<script>
+/* 9枚の画像を1枚の画像データとして内蔵 */
+const imageParts = [
+"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDADUlKC8oITUvKy88OTU/UIVXUElJUKN1e2GFwarLyL6qurfV8P//1eL/5re6////////////zv//////////////2wBDATk8PFBGUJ1XV53/3Lrc////////////////////////////////////////////////////////////////////wAARCAFoAWgDASIAAhEBAxEB/8QAGQAAAwEBAQAAAAAAAAAAAAAAAQIDBAAF/8QANRAAAgIBAwEHAwEHBQEBAAAAAAECEQMSITFBBBMiUWFxkTKBklMUIzNCUmKiQ3KCobFEwf/EABYBAQEBAAAAAAAAAAAAAAAAAAABAv/EABcRAQEBAQAAAAAAAAAAAAAAAAARASH/2gAMAwEAAhEDEQA/ALydvclPIkuRsk8cV4pNeyM7eB85J/iSqnObe7ZF+Zoa7P8AqZPxBo7P+pk/EUZq8ikIN9C6x4P65/iWhDF0lL4JVjMsQujTKpcPqbXjj0b+DnjhKOmTdewoz/s1q0B4HH09zXjShUXJv1aKaU+RR5bxuO5z2W6PQlig3y19iMsGJP65r00ikZE6dp0zViy6tnySePAnvkybf2jQ7hO1kn+JajYuDpO3YISjJbSfwCadcx+7FCTyaV6mTJkcuWy0sM5czx/kTfZZv+fH+QozvfcFGpdll/Xj/IK7LK/qh+RLhEIY29yvcmjHha5cfko8XqvkVWGWPQ7auPX0KrsykriaFCvL5Ox43B7Naem/BKMsuztcbEpYnDc9TTa6CSw3xRaR517cBhLTK4s0T7K/5XH2bJPss0/rxr/kLiRpxzU0VWxlxYpQd68b/wCRpUX5r5LQ0nbslOaj13OnkxxW7l9iDlhe7eT4Qonklqe/BJ78lm+z+eX4RyjgfXL8IUZ6KQhfJbRh88nwisIY2ttRKsZ1ipnadM0pcM16I+pzxxnGnYol+zJ7xFl2et90asaUfA27XDfUpSYo8uWJp3x7HcKz0ZYo8q0Qngx6uZr2oUjHsaez5W/DJ+wk8eFOm8i+yBHuE9nk+6RajcjieGcJR2cn7nCjFknqdiN0dJisBkrHSOgth/ZBRii8FRKLZSLZFWSGoSLHQR2kJwrkBzEavkZyQNmRWfNDqZmqRuyRtGOaplxNX7NPZryI5ZuTtnYXpkmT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"
+];
+
+const sprite = "data:image/jpeg;base64," + imageParts.join("");
+document.querySelectorAll(".tile").forEach(tile=>{
+  tile.style.setProperty("--sprite",`url("${sprite}")`);
+});
+
+const tiles=[...document.querySelectorAll(".tile")];
+const error=document.getElementById("error");
+const backdrop=document.getElementById("backdrop");
+
+tiles.forEach(tile=>{
+  tile.addEventListener("click",()=>{
+    tile.classList.toggle("selected");
+    error.classList.remove("show");
+  });
+});
+
+document.getElementById("confirm").addEventListener("click",()=>{
+  const selected=tiles
+    .map((tile,index)=>tile.classList.contains("selected")?index:-1)
+    .filter(index=>index!==-1);
+
+  if(selected.length===1 && selected[0]===4){
+    error.classList.remove("show");
+    backdrop.classList.add("show");
+  }else{
+    backdrop.classList.remove("show");
+    error.classList.add("show");
+  }
+});
+
+function closeSuccess(){
+  backdrop.classList.remove("show");
+}
+
+document.getElementById("close").addEventListener("click",closeSuccess);
+backdrop.addEventListener("click",event=>{
+  if(event.target===backdrop)closeSuccess();
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape")closeSuccess();
+});
+</script>
+</body>
+</html>
